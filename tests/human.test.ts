@@ -43,17 +43,47 @@ describe('human utilities', () => {
     expect(lastCall[1]).toBeCloseTo(100, 0);
   });
 
-  it('humanType should call keyboard.type for each character', async () => {
-    const mockPage = {
+  function mockKeyboard() {
+    return {
       keyboard: {
         type: vi.fn().mockResolvedValue(undefined),
         press: vi.fn().mockResolvedValue(undefined)
       }
     } as any;
+  }
 
-    await humanType(mockPage, 'hello');
+  it('humanType should call keyboard.type for each character', async () => {
+    const mockPage = mockKeyboard();
+    // humanType injects typos and thinking pauses at random; pin the roll above
+    // both thresholds so the per-character behaviour is the only thing asserted.
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    try {
+      await humanType(mockPage, 'hello');
+    } finally {
+      random.mockRestore();
+    }
+
     expect(mockPage.keyboard.type).toHaveBeenCalledTimes(5);
     expect(mockPage.keyboard.type).toHaveBeenNthCalledWith(1, 'h', { delay: 0 });
+    expect(mockPage.keyboard.press).not.toHaveBeenCalled();
+  });
+
+  it('humanType should correct a typo when the random roll asks for one', async () => {
+    const mockPage = mockKeyboard();
+    // 0 is below the typo threshold, so every letter is mistyped and corrected:
+    // type neighbour -> Backspace -> type the intended character.
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      await humanType(mockPage, 'ab');
+    } finally {
+      random.mockRestore();
+    }
+
+    expect(mockPage.keyboard.type).toHaveBeenCalledTimes(4);
+    expect(mockPage.keyboard.press).toHaveBeenCalledTimes(2);
+    expect(mockPage.keyboard.press).toHaveBeenNthCalledWith(1, 'Backspace');
+    // Every letter has a neighbour key: 'a' is mistyped as 's', 'b' as 'n'.
+    expect(mockPage.keyboard.type.mock.calls.map((c: any[]) => c[0])).toEqual(['s', 'a', 'n', 'b']);
   });
 
   it('estimateHumanConsultationMs should increase with text length', () => {

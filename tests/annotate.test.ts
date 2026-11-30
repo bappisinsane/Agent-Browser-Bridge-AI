@@ -1,21 +1,36 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, type TestContext } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { annotateInteractive } from '../src/browser/agent.js';
 
-describe('annotateInteractive', () => {
-  let browser: Browser;
-  let page: Page;
+let browser: Browser | undefined;
+let page: Page | undefined;
+let launchError: Error | undefined;
 
-  beforeAll(async () => {
+beforeAll(async () => {
+  try {
     browser = await chromium.launch({ headless: true });
     page = await browser.newPage();
-  });
+  } catch (err) {
+    launchError = err instanceof Error ? err : new Error(String(err));
+  }
+});
 
-  afterAll(async () => {
-    await browser.close();
-  });
+afterAll(async () => {
+  await browser?.close();
+});
 
-  it('annotates a blank page without a browser-side __name global', async () => {
+function requirePage(ctx: TestContext): Page {
+  if (!page) {
+    ctx.skip(
+      `chromium unavailable (run 'npx playwright install chromium'): ${launchError?.message ?? 'no page'}`,
+    );
+  }
+  return page!;
+}
+
+describe('annotateInteractive', () => {
+  it('annotates a blank page without a browser-side __name global', async (ctx) => {
+    const page = requirePage(ctx);
     await page.goto('about:blank');
     await page.evaluate(() => {
       delete (globalThis as any).__name;
@@ -27,7 +42,8 @@ describe('annotateInteractive', () => {
     expect(result.imageB64.length).toBeGreaterThan(100);
   });
 
-  it('annotates simple interactive content', async () => {
+  it('annotates simple interactive content', async (ctx) => {
+    const page = requirePage(ctx);
     await page.setContent(`
       <main>
         <a href="/alpha">Alpha link</a>

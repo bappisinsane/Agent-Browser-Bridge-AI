@@ -8,6 +8,8 @@
 - Typed text from `dom.type`, `input.text`, `form.fill`, `dom.fillForm` (also inside `batch` / `script.execute`) is redacted from traces; sensitive keys are matched case-insensitively
 
 ### Fixed
+- `npm test` on a fresh checkout without Playwright browsers installed failed the whole run (and crashed in `afterAll` with `Cannot read properties of undefined (reading 'close')`); the annotation suite now skips with a hint to run `npx playwright install chromium`
+- The `humanType` test asserted a fixed keystroke count while `humanType` deliberately injects random typos, so `npm test` failed on roughly 7% of runs for a 5-character input; the randomness is pinned and the typo/correction path is now covered explicitly
 - Server crash (unhandled rejection) on a `null` / non-object WebSocket message; prototype names (`constructor`…) are no longer dispatched as commands; rate-limit replies carry the request `id`
 - MCP server: logs go to stderr so they no longer corrupt the stdio JSON-RPC stream
 - `search`, `agent.search`, `agent.task`, `combo.searchAndClick` and `web.search { useForm: false }` were always blocked by the polite direct-search guard; unknown engines now return a clear error
